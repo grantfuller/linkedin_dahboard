@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR Analytics Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;background:#0d1a12;color:#e1e4e8;min-height:100vh;padding:24px}
+.header{display:flex;align-items:center;margin-bottom:20px;gap:12px}
+.header .header-left{font-size:12px;color:#2d6a4f;white-space:nowrap;min-width:fit-content}
+.header h1{font-size:28px;font-weight:700;color:#4ade80;text-align:center;flex:1;margin:0}
+.header-right{margin-left:auto;flex-shrink:0}
+.badge{background:#132118;border:1px solid #1e3a28;border-radius:6px;padding:6px 14px;font-size:12px;color:#2d6a4f}
+.filter-bar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px;align-items:center}
+.filter-group{display:flex;align-items:center;gap:8px}
+.filter-group label{font-size:12px;color:#6b8f7e;text-transform:uppercase;letter-spacing:.3px}
+.filter-select{background:#132118;border:1px solid #1e3a28;border-radius:20px;padding:7px 16px;color:#e1e4e8;font-size:13px;font-family:inherit;cursor:pointer;outline:none;appearance:none;-webkit-appearance:none;padding-right:30px;background-image:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="%238b949e" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>');background-repeat:no-repeat;background-position:right 10px center;min-width:130px}
+.filter-select:hover,.filter-select:focus{border-color:#3fb950}
+.filter-select option{background:#132118;color:#e1e4e8}
+.date-input-group{display:none;gap:8px;align-items:center}
+.date-input-group.visible{display:flex}
+.date-input{background:#132118;border:1px solid #1e3a28;border-radius:20px;padding:7px 16px;color:#e1e4e8;font-size:13px;font-family:inherit;outline:none}
+.date-input:focus{border-color:#3fb950}
+.filter-count{font-size:12px;color:#484f58;margin-left:auto}
+.clear-filters{background:#132118;border:1px solid #f85149;border-radius:20px;padding:6px 14px;color:#f85149;font-size:12px;font-family:inherit;cursor:pointer;outline:none;transition:all .2s}
+.clear-filters:hover{background:#f85149;color:#0f1419}
+.filter-bar{position:sticky;top:0;z-index:10;background:#0d1a12;padding:12px 0;margin-bottom:16px;border-bottom:1px solid #1e3a28}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.kpi-card{background:#132118;border:1px solid #1e3a28;border-radius:10px;padding:18px}
+.kpi-card .label{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b8f7e;margin-bottom:6px}
+.kpi-card .value{font-size:28px;font-weight:700;color:#f0f6fc}
+.kpi-card .change{font-size:12px;margin-top:4px}
+.kpi-card .change .positive{color:#3fb950}
+.kpi-card .change .negative{color:#f85149}
+.kpi-card .change .neutral{color:#484f58}
+.chart-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:24px}
+.chart-card{background:#132118;border:1px solid #1e3a28;border-radius:10px;padding:20px}
+.chart-card h3{font-size:13px;color:#6b8f7e;text-transform:uppercase;letter-spacing:.4px;margin-bottom:16px}
+.chart-card .chart-wrap{position:relative;height:220px}
+.chart-card .chart-wrap canvas{width:100%!important;height:100%!important}
+.meta-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.meta-card{background:#132118;border:1px solid #1e3a28;border-radius:10px;padding:16px}
+.meta-card .label{font-size:11px;color:#6b8f7e;text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px}
+.meta-card .value{font-size:14px;color:#e1e4e8}
+.footer{text-align:center;padding:24px 0 8px;font-size:11px;color:#484f58;border-top:1px solid #21262d;margin-top:12px}
+.empty-state{display:flex;align-items:center;justify-content:center;height:100%;color:#484f58;font-size:13px;font-style:italic}
+@media(max-width:768px){.kpi-row,.chart-grid,.meta-row{grid-template-columns:1fr}.header{flex-direction:column;align-items:flex-start;gap:12px}.filter-bar{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">Synthetic data · Portfolio demonstration</div>
+  <h1>HR Analytics Dashboard</h1>
+  <div class="header-right">
+    <span class="badge">Last updated: Q3 2026</span>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="filter-group">
+    <label>Department</label>
+    <select id="filterDept" class="filter-select">
+      <option value="all">All Departments</option>
+      <option value="Engineering">Engineering</option>
+      <option value="Product">Product</option>
+      <option value="Sales">Sales</option>
+      <option value="Marketing">Marketing</option>
+      <option value="HR">HR</option>
+      <option value="Finance">Finance</option>
+      <option value="Operations">Operations</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Level</label>
+    <select id="filterLevel" class="filter-select">
+      <option value="all">All Levels</option>
+      <option value="IC">IC</option>
+      <option value="Manager">Manager</option>
+      <option value="Director">Director</option>
+      <option value="Exec">Exec</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Time</label>
+    <select id="filterTime" class="filter-select">
+      <option value="monthly">Monthly</option>
+      <option value="quarterly">Quarterly</option>
+      <option value="yearly">Yearly</option>
+      <option value="alltime">All Time</option>
+      <option value="custom">Custom Range</option>
+    </select>
+  </div>
+  <div class="date-input-group" id="dateRange">
+    <input type="month" id="dateStart" class="date-input" value="2025-07">
+    <span style="color:#484f58;font-size:13px">to</span>
+    <input type="month" id="dateEnd" class="date-input" value="2026-06">
+  </div>
+  <span class="filter-count" id="filterCount">Showing all data</span>
+  <button id="clearFilters" class="clear-filters" style="display:none">✕ Clear Filters</button>
+</div>
+
+<div class="kpi-row" id="kpiRow">
+  <div class="kpi-card">
+    <div class="label">Current Headcount</div>
+    <div class="value" id="kpiHeadcount">—</div>
+    <div class="change" id="kpiHeadcountDelta">&nbsp;</div>
+  </div>
+  <div class="kpi-card">
+    <div class="label">Turnover Rate</div>
+    <div class="value" id="kpiTurnover">—</div>
+    <div class="change" id="kpiTurnoverDelta">&nbsp;</div>
+  </div>
+  <div class="kpi-card">
+    <div class="label">Avg Tenure</div>
+    <div class="value" id="kpiTenure">3.8 yrs</div>
+    <div class="change neutral" id="kpiTenureDelta">Portfolio baseline</div>
+  </div>
+  <div class="kpi-card">
+    <div class="label">Open Requisitions</div>
+    <div class="value" id="kpiReqs">—</div>
+    <div class="change" id="kpiReqsDelta">&nbsp;</div>
+  </div>
+</div>
+
+<div class="chart-grid">
+  <div class="chart-card">
+    <h3>Monthly Turnover Rate</h3>
+    <div class="chart-wrap"><canvas id="turnoverChart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <h3 id="deptChartTitle">Headcount by Department</h3>
+    <div class="chart-wrap"><canvas id="deptChart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <h3>Time-to-Hire Trend (days)</h3>
+    <div class="chart-wrap"><canvas id="ttHireChart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <h3>Employee Engagement Score (out of 5)</h3>
+    <div class="chart-wrap"><canvas id="engagementChart"></canvas></div>
+  </div>
+</div>
+
+<div class="meta-row">
+  <div class="meta-card">
+    <div class="label">Top Segment by Headcount</div>
+    <div class="value" id="metaTopDept">—</div>
+  </div>
+  <div class="meta-card">
+    <div class="label">Fastest Time-to-Hire</div>
+    <div class="value" id="metaFastestHire">—</div>
+  </div>
+  <div class="meta-card">
+    <div class="label">Highest Engagement (Recent)</div>
+    <div class="value" id="metaTopEngage">—</div>
+  </div>
+</div>
+
+<div class="footer">HR Analytics Dashboard · Synthetic data for demonstration purposes · Chart.js</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// 1. DETERMINISTIC SEEDED DATA
+// ═══════════════════════════════════════════════════════════════
+
+// Simple seeded PRNG (mulberry32)
+function mulberry32(a) {
+  return function() {
+    let t = a += 0x6D2B79F5;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function seededRandom(seed) {
+  return mulberry32(seed)();
+}
+
+// Fixed department headcounts (total = 1,247)
+const DEPT_HEADCOUNT = {
+  Engineering: 320,
+  Product:      95,
+  Sales:       280,
+  Marketing:   110,
+  HR:           60,
+  Finance:      75,
+  Operations:  307
+};
+
+const DEPARTMENTS = Object.keys(DEPT_HEADCOUNT);
+const LEVELS = ['IC', 'Manager', 'Director', 'Exec'];
+const LEVEL_FRACS = [0.55, 0.25, 0.12, 0.08]; // IC, Manager, Director, Exec
+
+const MONTHS = [];
+for (let y = 2024; y <= 2026; y++) {
+  for (let m = 1; m <= 12; m++) {
+    MONTHS.push(`${y}-${String(m).padStart(2, '0')}`);
+  }
+}
+
+const MONTH_LABELS_SHORT = [
+  'Jan','Feb','Mar','Apr','May','Jun',
+  'Jul','Aug','Sep','Oct','Nov','Dec'
+];
+
+// Quarter labels
+function quarterLabel(mi) {
+  const y = 2024 + Math.floor(mi / 12);
+  const q = Math.floor((mi % 12) / 3) + 1;
+  return `Q${q} ${y}`;
+}
+
+// ── Generate synthetic data ──
+const rawData = [];
+
+DEPARTMENTS.forEach(dept => {
+  const totalHc = DEPT_HEADCOUNT[dept];
+  // Allocate base headcount per level
+  const baseByLevel = {};
+  LEVELS.forEach((level, li) => {
+    baseByLevel[level] = Math.round(totalHc * LEVEL_FRACS[li]);
+  });
+  // Adjust rounding so totals match
+  let sum = Object.values(baseByLevel).reduce((a, b) => a + b, 0);
+  const diff = totalHc - sum;
+  if (diff !== 0) baseByLevel['IC'] += diff;
+
+  MONTHS.forEach((month, mi) => {
+    LEVELS.forEach((level, li) => {
+      const baseHc = baseByLevel[level];
+      const seed = mi * 1000 + li * 100 + DEPARTMENTS.indexOf(dept);
+      const r1 = seededRandom(seed + 1);
+      const r2 = seededRandom(seed + 2);
+      const r3 = seededRandom(seed + 3);
+      const r4 = seededRandom(seed + 4);
+
+      // Monthly churn with Q2 uptick (months 9-11 = Apr-Jun)
+      let depBase = 0.020 * baseHc; // ~2% monthly departure rate
+      if (mi >= 9 && mi <= 11) depBase *= 1.45; // Q2 uptick
+      const departures = Math.min(baseHc, Math.max(0, Math.round(depBase * (0.5 + r1))));
+
+      let hireBase = 0.025 * baseHc;
+      // Seasonal hiring: Aug-Sep (mi=1,2) and Jan-Feb (mi=6,7) peaks
+      if (mi === 1 || mi === 2) hireBase *= 1.6;
+      else if (mi === 6 || mi === 7) hireBase *= 1.5;
+      else if (mi === 0 || mi === 11) hireBase *= 0.7;
+      const newHires = Math.min(baseHc * 0.5, Math.max(0, Math.round(hireBase * (0.6 + r2 * 0.8))));
+
+      const headcount = Math.max(1, baseHc + (newHires - departures));
+
+      // Time-to-hire: 25-40 days, exec/director take longer
+      let tth = 28 + Math.round(r3 * 12);
+      if (level === 'Director') tth += 5;
+      if (level === 'Exec') tth += 10;
+      tth = Math.max(18, Math.min(50, tth));
+
+      // Engagement: 3.5-4.2, seasonal dip in Nov-Dec
+      let eng = 3.7 + r4 * 0.5;
+      if (dept === 'Product') eng += 0.15;
+      if (mi === 4 || mi === 5) eng -= 0.15; // Nov-Dec dip
+      if (mi >= 9) eng += 0.05; // spring uptick
+      eng = Math.max(3.0, Math.min(4.5, Math.round(eng * 10) / 10));
+
+      // Synthetic tenure: dept base × level multiplier + jitter
+      const deptTenureBase = { Engineering: 2.4, Product: 3.1, Sales: 2.8, Marketing: 3.3, HR: 5.2, Finance: 4.6, Operations: 3.5 }[dept];
+      const levelTenureMul = { IC: 0.7, Manager: 1.0, Director: 1.5, Exec: 2.2 }[level];
+      const tenureYears = Math.round((deptTenureBase * levelTenureMul + (r1 - 0.5) * 0.6) * 10) / 10;
+
+      rawData.push({
+        department: dept,
+        level: level,
+        month: month,
+        headcount: headcount,
+        newHires: newHires,
+        departures: departures,
+        timeToHire: tth,
+        engagementScore: eng,
+        tenure: Math.max(0.5, Math.min(15, tenureYears))
+      });
+    });
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// 2. FILTER ENGINE
+// ═══════════════════════════════════════════════════════════════
+
+const el = id => document.getElementById(id);
+const filterDept = el('filterDept');
+const filterLevel = el('filterLevel');
+const filterTime = el('filterTime');
+const dateStart = el('dateStart');
+const dateEnd = el('dateEnd');
+const dateRange = el('dateRange');
+const filterCount = el('filterCount');
+
+let chartInstances = {};
+
+function getActiveMonths() {
+  const time = filterTime.value;
+  if (time === 'alltime') return MONTHS;
+  if (time === 'yearly') return MONTHS;
+  if (time === 'quarterly') return MONTHS.slice(-12); // last 12 months = 4 quarters
+  if (time === 'custom') {
+    const s = dateStart.value, e = dateEnd.value;
+    if (s && e) return MONTHS.filter(m => m >= s && m <= e);
+    return MONTHS;
+  }
+  // monthly: last 12 months
+  return MONTHS.slice(-12);
+}
+
+function getFilteredData() {
+  const dept = filterDept.value;
+  const level = filterLevel.value;
+  const months = getActiveMonths();
+  let data = rawData;
+  if (dept !== 'all') data = data.filter(d => d.department === dept);
+  if (level !== 'all') data = data.filter(d => d.level === level);
+  data = data.filter(d => months.includes(d.month));
+  return data;
+}
+
+// Returns { periods: [{key, label}], chartLabels: [string], getData(key) }
+function buildPeriods(data, months) {
+  const time = filterTime.value;
+  const periodMap = [];
+
+  if (time === 'monthly' || time === 'custom') {
+    months.forEach(m => {
+      const mi = MONTHS.indexOf(m);
+      periodMap.push({ key: m, label: MONTH_LABELS_SHORT[mi % 12] + ' \'' + String(2024 + Math.floor(mi / 12)).slice(2) });
+    });
+  } else {
+    // quarterly, yearly, alltime — all group by quarter
+    const seen = new Set();
+    months.forEach(m => {
+      const mi = MONTHS.indexOf(m);
+      const q = Math.floor((mi % 12) / 3) + 1;
+      const y = 2024 + Math.floor(mi / 12);
+      // For yearly mode, group by year; for quarterly/alltime by quarter
+      if (time === 'yearly') {
+        const key = '' + y;
+        if (!seen.has(key)) { seen.add(key); periodMap.push({ key, label: 'FY ' + y }); }
+      } else {
+        const key = y + '-Q' + q;
+        if (!seen.has(key)) { seen.add(key); periodMap.push({ key, label: 'Q' + q + ' \'' + String(y).slice(2) }); }
+      }
+    });
+  }
+
+  // Group data
+  const groups = {};
+  periodMap.forEach(p => { groups[p.key] = []; });
+  data.forEach(d => {
+    const mi = MONTHS.indexOf(d.month);
+    let key;
+    if (time === 'monthly' || time === 'custom') {
+      key = d.month;
+    } else if (time === 'yearly') {
+      key = '' + (2024 + Math.floor(mi / 12));
+    } else {
+      // quarterly / alltime
+      const q = Math.floor((mi % 12) / 3) + 1;
+      const y = 2024 + Math.floor(mi / 12);
+      key = y + '-Q' + q;
+    }
+    if (groups[key]) groups[key].push(d);
+  });
+
+  return {
+    periods: periodMap,
+    chartLabels: periodMap.map(p => p.label),
+    getData: function(key) { return groups[key] || []; }
+  };
+}
+
+// ── KPI helpers ──
+function calcKPIs(data, months) {
+  const pb = buildPeriods(data, months);
+  const periods = pb.periods;
+
+  const latestMonth = months[months.length - 1];
+  const latest = data.filter(d => d.month === latestMonth);
+  const totalHeadcount = latest.reduce((s, d) => s + d.headcount, 0);
+  const totalDepartures = data.reduce((s, d) => s + d.departures, 0);
+  const totalHc = data.reduce((s, d) => s + d.headcount, 0);
+  const turnoverRate = totalHc > 0 ? (totalDepartures / totalHc) * 100 : 0;
+  const totalReqs = Math.round(totalHeadcount * 0.034);
+  const totalNewHires = data.reduce((s, d) => s + d.newHires, 0);
+
+  // Previous period for delta
+  let prevHeadcount = totalHeadcount;
+  if (periods.length >= 2) {
+    const prevKey = periods[periods.length - 2].key;
+    const prevData = pb.getData(prevKey);
+    if (prevData.length > 0) {
+      const prevMonths = [...new Set(prevData.map(d => d.month))];
+      const pMonth = prevMonths[prevMonths.length - 1];
+      prevHeadcount = prevData.filter(d => d.month === pMonth).reduce((s, d) => s + d.headcount, 0);
+    }
+  } else if (months.length > 1) {
+    const prevMonth = months[months.length - 2];
+    if (prevMonth) prevHeadcount = data.filter(d => d.month === prevMonth).reduce((s, d) => s + d.headcount, 0);
+  }
+
+  const deltaPct = prevHeadcount > 0 ? ((totalHeadcount - prevHeadcount) / prevHeadcount) * 100 : 0;
+
+  // Weighted average tenure
+  const latestWithTenure = data.filter(d => d.month === latestMonth && d.tenure != null);
+  const totalTenureYrs = latestWithTenure.reduce((s, d) => s + d.tenure * d.headcount, 0);
+  const totalTenureHc = latestWithTenure.reduce((s, d) => s + d.headcount, 0);
+  const weightedTenure = totalTenureHc > 0 ? totalTenureYrs / totalTenureHc : 3.8;
+
+  return {
+    totalHeadcount,
+    prevHeadcount,
+    deltaPct,
+    turnoverRate,
+    totalNewHires,
+    totalDepartures,
+    totalReqs,
+    weightedTenure
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 3. CHART RENDERING
+// ═══════════════════════════════════════════════════════════════
+
+function destroyCharts() {
+  Object.keys(chartInstances).forEach(k => {
+    if (chartInstances[k]) { chartInstances[k].destroy(); chartInstances[k] = null; }
+  });
+}
+
+function renderCharts() {
+  destroyCharts();
+  const data = getFilteredData();
+  const dept = filterDept.value;
+  const level = filterLevel.value;
+  const time = filterTime.value;
+  const months = getActiveMonths();
+
+  // Build periods from current filter state
+  const pb = buildPeriods(data, months);
+  const chartLabels = pb.chartLabels;
+
+  // Update filter count
+  const uniqueDepts = [...new Set(data.map(d => d.department))];
+  filterCount.textContent = data.length > 0 ? `${data.length} records · ${uniqueDepts.length} dept(s)` : 'no matching data';
+
+  // ── KPI Cards ──
+  const kpi = calcKPIs(data, months);
+  const deltaArrow = kpi.deltaPct >= 0 ? '▲' : '▼';
+  const deltaClass = kpi.deltaPct >= 0 ? 'positive' : 'negative';
+
+  const netFlow = kpi.totalNewHires - kpi.totalDepartures;
+  el('kpiHeadcount').textContent = kpi.totalHeadcount.toLocaleString();
+  el('kpiHeadcountDelta').innerHTML = netFlow >= 0
+    ? `<span class="positive">▲ Net +${netFlow} people</span>`
+    : `<span class="negative">▼ Net ${netFlow} people</span>`;
+
+  el('kpiTurnover').textContent = kpi.turnoverRate.toFixed(1) + '%';
+  // Compare turnover rate to prior period
+  const priorMonths = months.slice(0, Math.floor(months.length / 2));
+  const recentMonths = months.slice(Math.floor(months.length / 2));
+  const priorData = data.filter(d => priorMonths.includes(d.month));
+  const recentData = data.filter(d => recentMonths.includes(d.month));
+  const priorTurnover = priorData.length > 0
+    ? (priorData.reduce((s, d) => s + d.departures, 0) / (priorData.reduce((s, d) => s + d.headcount, 0) || 1)) * 100
+    : 0;
+  const recentTurnover = recentData.length > 0
+    ? (recentData.reduce((s, d) => s + d.departures, 0) / (recentData.reduce((s, d) => s + d.headcount, 0) || 1)) * 100
+    : 0;
+  const rateDelta = recentTurnover - priorTurnover;
+  if (Math.abs(rateDelta) < 0.05) {
+    el('kpiTurnoverDelta').innerHTML = `<span class="neutral">Stable vs first half</span>`;
+  } else if (rateDelta > 0) {
+    el('kpiTurnoverDelta').innerHTML = `<span class="negative">▲ ${rateDelta.toFixed(1)}pp vs first half</span>`;
+  } else {
+    el('kpiTurnoverDelta').innerHTML = `<span class="positive">▼ ${Math.abs(rateDelta).toFixed(1)}pp vs first half</span>`;
+  }
+
+  el('kpiTenure').textContent = kpi.weightedTenure.toFixed(1) + ' yrs';
+  const priorTenure = priorData.length > 0
+    ? priorData.filter(d => d.tenure != null).reduce((s, d) => s + d.tenure * d.headcount, 0) / (priorData.filter(d => d.tenure != null).reduce((s, d) => s + d.headcount, 0) || 1)
+    : kpi.weightedTenure;
+  const tenDiff = kpi.weightedTenure - priorTenure;
+  if (Math.abs(tenDiff) < 0.03) {
+    el('kpiTenureDelta').innerHTML = `<span class="neutral">Stable vs first half</span>`;
+  } else {
+    const tenArrow = tenDiff > 0 ? '▲' : '▼';
+    const tenCls = tenDiff > 0 ? 'positive' : 'negative';
+    el('kpiTenureDelta').innerHTML = `<span class="${tenCls}">${tenArrow} ${Math.abs(tenDiff).toFixed(1)} yrs vs first half</span>`;
+  }
+
+  el('kpiReqs').textContent = kpi.totalReqs;
+  el('kpiReqsDelta').innerHTML = '&nbsp;';
+
+  // Helper: get per-period value by accessing the period key's data
+  function pVal(fn) {
+    return pb.periods.map(p => {
+      const items = pb.getData(p.key);
+      if (items.length === 0) return 0;
+      return fn(items);
+    });
+  }
+
+  // ── Chart 1: Monthly Turnover Rate ──
+  // Formula: (total departures / total headcount) × 100
+  const turnoverData = pVal(items => {
+    const totalHc = items.reduce((s, d) => s + d.headcount, 0);
+    const deps = items.reduce((s, d) => s + d.departures, 0);
+    return Math.round((totalHc > 0 ? (deps / totalHc) * 100 : 0) * 10) / 10;
+  });
+
+  chartInstances.turnover = new Chart(el('turnoverChart'), {
+    type: 'line',
+    data: {
+      labels: chartLabels,
+      datasets: [{
+        label: 'Turnover %',
+        data: turnoverData,
+        borderColor: '#f85149',
+        backgroundColor: 'rgba(248,81,73,0.08)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: '#f85149',
+        borderWidth: 2
+      }]
+    },
+    options: chartOpts('Turnover rate by period', v => Number(v).toFixed(1) + '%', [0, Math.max(3.5, Math.max(...turnoverData) * 1.35)])
+  });
+
+  // ── Chart 2: Headcount ──
+  const deptChartTitle = el('deptChartTitle');
+  const latestMonth = months[months.length - 1];
+  const latestData = data.filter(d => d.month === latestMonth);
+
+  if (dept !== 'all') {
+    deptChartTitle.textContent = `Headcount by Level — ${dept}`;
+    const byLevel = {};
+    LEVELS.forEach(l => byLevel[l] = 0);
+    latestData.forEach(d => { if (byLevel[d.level] !== undefined) byLevel[d.level] += d.headcount; });
+    const lVals = LEVELS.map(l => byLevel[l]);
+    chartInstances.dept = new Chart(el('deptChart'), {
+      type: 'bar',
+      data: {
+        labels: LEVELS,
+        datasets: [{
+          label: 'Headcount',
+          data: lVals,
+          backgroundColor: ['#3fb950', '#58a6ff', '#d29922', '#bc8cff'],
+          borderRadius: 3,
+          borderSkipped: false
+        }]
+      },
+      options: chartOpts('horizontal')
+    });
+  } else {
+    deptChartTitle.textContent = 'Headcount by Department';
+    const byDept = {};
+    DEPARTMENTS.forEach(d => byDept[d] = 0);
+    latestData.forEach(d => { byDept[d.department] = (byDept[d.department] || 0) + d.headcount; });
+    const dVals = DEPARTMENTS.map(d => byDept[d]);
+    const colors = ['#3fb950', '#58a6ff', '#d29922', '#bc8cff', '#f85149', '#79c0ff', '#f0883e'];
+    chartInstances.dept = new Chart(el('deptChart'), {
+      type: 'bar',
+      data: {
+        labels: DEPARTMENTS,
+        datasets: [{
+          label: 'Headcount',
+          data: dVals,
+          backgroundColor: colors,
+          borderRadius: 3,
+          borderSkipped: false
+        }]
+      },
+      options: chartOpts('horizontal')
+    });
+  }
+
+  // ── Chart 3: Time-to-Hire ──
+  const tthData = pVal(items => {
+    const avg = items.reduce((s, d) => s + d.timeToHire, 0) / items.length;
+    return Math.round(avg);
+  });
+
+  chartInstances.tth = new Chart(el('ttHireChart'), {
+    type: 'line',
+    data: {
+      labels: chartLabels,
+      datasets: [{
+        label: 'Days',
+        data: tthData,
+        borderColor: '#58a6ff',
+        backgroundColor: 'rgba(88,166,255,0.08)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: '#58a6ff',
+        borderWidth: 2
+      }]
+    },
+    options: chartOpts('Average time-to-hire in days', v => Math.round(v) + 'd', [15, 55])
+  });
+
+  // ── Chart 4: Engagement ──
+  const engData = pVal(items => {
+    const avg = items.reduce((s, d) => s + d.engagementScore, 0) / items.length;
+    return Math.round(avg * 10) / 10;
+  });
+
+  chartInstances.engage = new Chart(el('engagementChart'), {
+    type: 'line',
+    data: {
+      labels: chartLabels,
+      datasets: [{
+        label: 'Score (out of 5)',
+        data: engData,
+        borderColor: '#bc8cff',
+        backgroundColor: 'rgba(188,140,255,0.10)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 4,
+        pointBackgroundColor: '#bc8cff',
+        borderWidth: 2
+      }]
+    },
+    options: chartOpts('Employee engagement score', v => v.toFixed(1) + '/5', [2.5, 5.0])
+  });
+
+  // ── Meta cards ──
+  const byDeptMeta = {};
+  if (dept !== 'all') {
+    // Show by level
+    const byLevelMeta = {};
+    LEVELS.forEach(l => byLevelMeta[l] = 0);
+    latestData.forEach(d => { byLevelMeta[d.level] = (byLevelMeta[d.level] || 0) + d.headcount; });
+    const top = Object.entries(byLevelMeta).sort((a, b) => b[1] - a[1])[0];
+    el('metaTopDept').textContent = top ? `${top[0]} in ${dept} (${top[1]})` : '—';
+  } else {
+    DEPARTMENTS.forEach(d => byDeptMeta[d] = 0);
+    latestData.forEach(d => { byDeptMeta[d.department] = (byDeptMeta[d.department] || 0) + d.headcount; });
+    const top = Object.entries(byDeptMeta).sort((a, b) => b[1] - a[1])[0];
+    el('metaTopDept').textContent = top ? `${top[0]} (${top[1]})` : '—';
+  }
+
+  // Fastest time-to-hire
+  const deptTTH = {};
+  data.forEach(d => {
+    if (!deptTTH[d.department]) deptTTH[d.department] = [];
+    deptTTH[d.department].push(d.timeToHire);
+  });
+  let fastestDept = '', fastestDays = 999;
+  Object.entries(deptTTH).forEach(([dn, vals]) => {
+    const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
+    if (avg < fastestDays) { fastestDays = avg; fastestDept = dn; }
+  });
+  el('metaFastestHire').textContent = fastestDept ? `${fastestDept} (${Math.round(fastestDays)} days)` : '—';
+
+  // Highest engagement segment in latest month
+  let topSegDept = '', topSegLevel = '', topSegScore = 0;
+  latestData.forEach(d => {
+    if (d.engagementScore > topSegScore) {
+      topSegScore = d.engagementScore;
+      topSegDept = d.department;
+      topSegLevel = d.level;
+    }
+  });
+  el('metaTopEngage').textContent = topSegDept
+    ? `${topSegDept} / ${topSegLevel} (${topSegScore.toFixed(1)} / 5.0)`
+    : '—';
+}
+
+function chartOpts(title, tickCb, yRange) {
+  const isHoriz = title === 'horizontal';
+  const axisLabel = typeof tickCb === 'function' ? '' : '';
+  return {
+    indexAxis: isHoriz ? 'y' : undefined,
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 350 },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#132118',
+        titleColor: '#f0f6fc',
+        bodyColor: '#e1e4e8',
+        borderColor: '#1e3a28',
+        borderWidth: 1,
+        padding: 10,
+        callbacks: {
+          label: function(ctx) {
+            if (tickCb && typeof tickCb === 'function') {
+              let val = ctx.raw;
+              if (title && title.includes('Engagement')) return `${val.toFixed(1)} / 5.0`;
+              if (title && title.includes('Turnover')) return `${val.toFixed(1)}%`;
+              if (title && title.includes('Hire')) return `${Math.round(val)} days`;
+              return `${val}`;
+            }
+            return `${ctx.raw}`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: isHoriz ? {
+        beginAtZero: true,
+        ticks: { color: '#6b8f7e', font: { size: 10 } },
+        grid: { color: '#21262d' },
+        title: isHoriz ? undefined : (title && !title.includes('horizontal') ? { display: true, text: 'Period', color: '#6b8f7e', font: { size: 10 } } : undefined)
+      } : {
+        ticks: { color: '#6b8f7e', font: { size: 10 } },
+        grid: { color: '#21262d' },
+        title: title && !title.includes('horizontal') ? { display: true, text: 'Period', color: '#6b8f7e', font: { size: 10 } } : undefined
+      },
+      y: isHoriz ? {
+        ticks: { color: '#6b8f7e', font: { size: 10 } },
+        grid: { display: false },
+        title: { display: true, text: 'Department', color: '#6b8f7e', font: { size: 10 } }
+      } : (yRange ? {
+        min: yRange[0],
+        max: yRange[1],
+        ticks: { color: '#6b8f7e', font: { size: 10 }, callback: tickCb },
+        grid: { color: '#21262d' },
+        title: typeof tickCb !== 'function' ? undefined : { display: true, color: '#6b8f7e', font: { size: 10 } }
+      } : {
+        beginAtZero: true,
+        ticks: { color: '#6b8f7e', font: { size: 10 } },
+        grid: { color: '#21262d' },
+        title: { display: true, text: 'Headcount', color: '#6b8f7e', font: { size: 10 } }
+      })
+    }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 4. EVENTS
+// ═══════════════════════════════════════════════════════════════
+
+const clearBtn = document.getElementById('clearFilters');
+function onFilterChange() {
+  renderCharts();
+  // Show/hide clear button
+  const active = filterDept.value !== 'all' || filterLevel.value !== 'all' || filterTime.value !== 'monthly';
+  clearBtn.style.display = active ? 'inline-block' : 'none';
+}
+
+filterDept.addEventListener('change', onFilterChange);
+filterLevel.addEventListener('change', onFilterChange);
+filterTime.addEventListener('change', function() {
+  dateRange.classList.toggle('visible', this.value === 'custom');
+  onFilterChange();
+});
+dateStart.addEventListener('change', onFilterChange);
+dateEnd.addEventListener('change', onFilterChange);
+
+clearBtn.addEventListener('click', function() {
+  filterDept.value = 'all';
+  filterLevel.value = 'all';
+  filterTime.value = 'monthly';
+  dateRange.classList.remove('visible');
+  onFilterChange();
+});
+
+// Initial render
+onFilterChange();
+</script>
+
+</body>
+</html>
